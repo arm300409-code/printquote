@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrintQuote: 3D print price from your STL</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#10272c;--mute:#5a6f73;--accent:#d9481f;--line:#dbe4e3;--plate:#10272c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1040px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr);align-items:start}
+header{grid-column:1/-1;background:linear-gradient(120deg,#10272c,#1d4e56);color:#fff;border-radius:20px;padding:28px;border-bottom:6px solid var(--accent)}
+header h1{margin:0;font-size:2.6rem;letter-spacing:-.03em}header p{margin:6px 0 0;opacity:.85}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 8px 24px #10272c12;min-width:0}
+#drop{display:block;border:2px dashed #9fb8b7;border-radius:14px;padding:18px;text-align:center;margin:0 0 6px}#drop.over{border-color:var(--accent);background:#fdeee9}
+canvas{width:100%;border-radius:14px;cursor:grab;background:var(--plate) linear-gradient(#ffffff12 1px,transparent 1px) 0 0/24px 24px;background-image:linear-gradient(#ffffff12 1px,transparent 1px),linear-gradient(90deg,#ffffff12 1px,transparent 1px)}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
+input,select{width:150px;padding:8px 10px;font:inherit;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input[type=file]{width:100%;border:0}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:3px solid #f2a48d}
+button{font:inherit;font-weight:700;padding:10px 18px;border:0;border-radius:999px;background:var(--accent);color:#fff;cursor:pointer;margin:8px 6px 0 0}
+button:hover{filter:brightness(1.1)}#sample,#guest,#out,#copy{background:#e6eeed;color:var(--ink)}
+details{border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin:12px 0}summary{cursor:pointer;font-weight:700}
+#price{font-size:3.2rem;font-weight:800;background:var(--plate);color:#fff;border-radius:14px;padding:8px 18px;margin-top:14px}
+#break{border-top:1px solid var(--line)}#check{list-style:none;padding:0}small{color:var(--mute)}
+.chips span{display:inline-block;border:1px solid #ffffff55;border-radius:999px;padding:3px 12px;margin:12px 6px 0 0;font-size:.85rem}
+@media(min-width:760px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}main>section.app:not([hidden]):first-of-type{position:sticky;top:16px}}
+body{background:radial-gradient(900px 400px at 10% 0,#d9481f1c,transparent),radial-gradient(900px 500px at 100% 20%,#1d4e561f,transparent),var(--bg)}
+section:not([hidden]){animation:in .35s ease both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){section{animation:none!important}}
+#auth,#prof{grid-column:1/-1;width:min(520px,100%);justify-self:center;text-align:center}
+#auth input{width:100%;margin:6px 0}#prof input{width:100%;margin:4px 0}
+#avatar{width:88px;height:88px;margin:4px auto;border-radius:50%;display:grid;place-items:center;font-size:2.4rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),#1d4e56)}
+#prof h2{margin:6px 0 0}#pinfo{color:var(--mute);margin:0 0 8px}hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+button.alt,#toprof{background:#e6eeed;color:var(--ink)}
+@media(min-width:760px){.preview{position:sticky;top:16px}}
+</style></head><body><main>
+<header><h1>PrintQuote</h1><p>Upload an STL file and get an estimated 3D printing price in rupees. Your file never leaves your device.</p><div class="chips"><span>Instant quote</span><span>Auto supports</span><span>Printability check</span></div></header>
+<section id="auth" style="grid-column:1/-1"><h3>Sign in</h3>
+<input id="email" type="email" placeholder="Email"> <input id="pass" type="password" placeholder="Password (6+)">
+<button id="in">Sign in</button><button id="up">Create account</button><button id="guest">Continue as guest</button><p id="amsg"></p></section>
+<section id="prof" hidden>
+<div id="avatar">G</div><h2 id="pname">Guest</h2><p id="pinfo"></p>
+<button id="open">Open quote calculator</button>
+<hr><h3>Switch profile</h3><div id="plist"></div>
+<h3>Add profile</h3><input id="newname" placeholder="Your name" maxlength="30"> <input id="newshop" placeholder="Shop or college" maxlength="40"> <button id="add">Add</button>
+<hr><button id="out">Log out</button></section>
+<section class="app preview" hidden><label id="drop"><span style="width:100%"><b>Drop your STL here</b> or choose a file<input type="file" id="file" accept=".stl"></span></label><button id="sample">Try a 40 mm sample cube</button>
+<p id="msg">No model loaded yet.</p><canvas id="view" width="600" height="420"></canvas></section>
+<section class="app" hidden>
+<button id="toprof">My profile</button>
+<label>Material<select id="mat"><option value="1.24,1200">PLA</option><option value="1.27,1500">PETG</option><option value="1.04,1400">ABS</option></select></label>
+<label>Infill %<input id="infill" type="number" value="20" min="0" max="100"></label>
+<label>Layer height mm<select id="layer"><option>0.12</option><option selected>0.2</option><option>0.28</option></select></label>
+<label>Supports<select id="sup"><option value="auto">Auto</option><option value="0.08">Tree</option><option value="0.15">Normal</option><option value="0">None</option></select></label>
+<label>Quantity<input id="qty" type="number" value="1" min="1"></label>
+<details><summary>Shop settings</summary>
+<label>Filament ₹ per kg<input id="rate" type="number" value="1200" min="0"></label>
+<label>Skirt/purge waste g<input id="waste" type="number" value="2" min="0"></label>
+<label>Machine ₹ per hour<input id="hour" type="number" value="40" min="0"></label>
+<label>Setup charge ₹<input id="setup" type="number" value="30" min="0"></label>
+<label>Profit margin %<input id="margin" type="number" value="25" min="0"></label>
+<label>Print speed mm/s<input id="speed" type="number" value="60" min="10"></label>
+<label>Bed width mm<input id="bx" type="number" value="220" min="1"></label>
+<label>Bed depth mm<input id="by" type="number" value="220" min="1"></label>
+<label>Max height mm<input id="bz" type="number" value="250" min="1"></label>
+<label>Printer power W<input id="watt" type="number" value="120" min="0"></label>
+<label>Electricity ₹ per unit<input id="unit" type="number" value="8" min="0"></label>
+</details>
+<div id="price">₹0</div><p id="detail"></p><div id="break"></div><h3>Printability check</h3><ul id="check"><li>Load a model to check it.</li></ul>
+<button id="wa">Share quote on WhatsApp</button><button id="copy">Copy quote</button><button id="pdf">Download PDF</button>
+<p><small>Rough estimate. Supports, layer height and printer speed change the final figure.</small></p></section>
+</main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);let mname="",supV=0,open_=0,over=0,tris=[],vol=0,area=0,size=[0,0,0],quote="",angle=0.6;
+function parse(buf){const d=new DataView(buf),out=[];
+ if(buf.byteLength>=84&&84+d.getUint32(80,true)*50===buf.byteLength){
+  for(let o=84;o<buf.byteLength;o+=50){const t=[];for(let v=0;v<3;v++){const p=o+12+v*12;t.push([0,4,8].map(k=>d.getFloat32(p+k,true)))}out.push(t)}
+ }else{const m=[...new TextDecoder().decode(buf).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].map(a=>a.slice(1).map(Number));
+  for(let i=0;i+2<m.length;i+=3)out.push(m.slice(i,i+3))}
+ return out}
+function load(t,name){
+ if(!t.length||t.some(f=>f.flat().some(n=>!isFinite(n)))){$("msg").textContent="Could not read this file. Choose a valid STL.";tris=[];quote="";$("price").textContent="₹0";$("detail").textContent="";$("break").innerHTML="";$("check").innerHTML="<li>Load a model to check it.</li>";draw();return}
+ tris=t;mname=name;vol=0;area=0;const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+ for(const[a,b,c]of t){
+  vol+=(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;
+  const u=b.map((x,i)=>x-a[i]),w=c.map((x,i)=>x-a[i]);
+  area+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;
+  for(const p of[a,b,c])p.forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x)})}
+ const sign=vol<0?-1:1;vol=Math.abs(vol);
+ const edges=new Map();let down=0;supV=0;
+ for(const f of t){const k=f.map(p=>p.map(n=>n.toFixed(3)).join());
+  for(let i=0;i<3;i++){const e=[k[i],k[(i+1)%3]].sort().join("|");edges.set(e,(edges.get(e)||0)+1)}
+  const[a,b,c]=f,u=b.map((x,i)=>x-a[i]),w=c.map((x,i)=>x-a[i]);
+  const n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],len=Math.hypot(...n);
+  if(len&&sign*n[2]/len<-0.71&&Math.max(a[2],b[2],c[2])>lo[2]+0.5){down+=len/2;supV+=Math.abs(n[2])/2*((a[2]+b[2]+c[2])/3-lo[2])}}
+ open_=[...edges.values()].filter(n=>n!==2).length;over=area?down/area*100:0;size=hi.map((x,i)=>x-lo[i]);const mid=hi.map((x,i)=>(x+lo[i])/2);
+ tris=t.map(f=>f.map(p=>p.map((x,i)=>x-mid[i])));
+ $("msg").textContent=`${name}: ${size.map(n=>n.toFixed(1)).join(" × ")} mm`;calc();draw()}
+function num(id){return Math.max(0,+$(id).value||0)}
+function calc(){if(!tris.length)return;
+ const density=+$("mat").value.split(",")[0],qty=Math.max(1,Math.round(num("qty")));
+ const shell=Math.min(vol,area*0.9),used=shell+(vol-shell)*Math.min(100,num("infill"))/100;
+ const pick=$("sup").value,need=over>5,factor=pick==="auto"?(need?0.08:0):+pick,sv=supV*factor,part=used/1000*density,sg=sv/1000*density,wg=num("waste"),grams=part+sg+wg;
+ const hours=(used+sv)/(Math.max(10,num("speed"))*+$("layer").value*0.45)/3600+0.15;
+ const kwh=num("watt")*hours*qty/1000,power=kwh*num("unit");
+ const mc=grams/1000*num("rate")*qty,tc=hours*num("hour")*qty,profit=(mc+tc)*num("margin")/100,setup=num("setup");
+ const total=Math.ceil(mc+tc+power*(1+num("margin")/100)+profit+setup);
+ $("break").innerHTML=[["Material",mc],["Electricity",power],["Machine time",tc],["Profit",profit],["Setup",setup]].map(([n,v])=>`<label>${n}<b>₹${v.toFixed(2)}</b></label>`).join("");
+ check();
+ $("price").textContent="₹"+total;
+ const min=Math.round(hours*qty*60);
+ $("detail").innerHTML=`<b>Print time:</b> about ${Math.floor(min/60)} h ${min%60} min<br><b>Filament:</b> ${(grams*qty).toFixed(1)} g (part ${(part*qty).toFixed(1)}, supports ${(sg*qty).toFixed(1)}, waste ${(wg*qty).toFixed(1)})<br><b>Power:</b> ${kwh.toFixed(2)} units, about ${(num("watt")/230).toFixed(2)} A at 230 V<br><b>Supports:</b> ${need?"needed":"not needed"}${pick==="auto"&&need?" (tree added automatically)":""}, ${(sg*qty).toFixed(1)} g`;
+ quote=`PrintQuote estimate\nMaterial: ${$("mat").selectedOptions[0].text}, ${num("infill")}% infill\nSize: ${size.map(n=>n.toFixed(1)).join(" x ")} mm\nQuantity: ${qty}\n${$("detail").innerText}\nPrice: Rs ${total}`}
+function check(){const[x,y,z]=size,bx=num("bx"),by=num("by"),out=[];
+ const fits=((x<=bx&&y<=by)||(y<=bx&&x<=by))&&z<=num("bz");
+ out.push(fits?"✅ Fits on the printer bed":"❌ Too big for this printer. Scale it down or split it.");
+ out.push(open_?`⚠️ Mesh may not be watertight (${open_} problem edges). Repair it before printing.`:"✅ Mesh is watertight");
+ out.push(over>5?`⚠️ ${over.toFixed(0)}% of the surface overhangs. Supports are added to the price unless set to None.`:"✅ Little or no overhang as oriented");
+ out.push(Math.min(x,y,z)<2?"⚠️ A dimension is under 2 mm. Check the units and strength.":"✅ Overall size is printable");
+ $("check").innerHTML=out.map(t=>`<li>${t}</li>`).join("")}
+function draw(){const c=$("view"),g=c.getContext("2d");g.clearRect(0,0,600,420);if(!tris.length)return;
+ const s=300/(Math.hypot(...size)||1),co=Math.cos(angle),si=Math.sin(angle);g.strokeStyle="#7fd1c7";g.lineWidth=.7;g.beginPath();
+ const step=Math.ceil(tris.length/4000);
+ for(let i=0;i<tris.length;i+=step){tris[i].forEach(([x,y,z],k)=>{const rx=x*co-y*si,ry=x*si+y*co,X=300+rx*s,Y=210-(z*.87+ry*.5)*s;k?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()}g.stroke()}
+$("view").onpointermove=e=>{if(e.buttons){angle+=e.movementX/100;draw()}};$("view").style.touchAction="none";
+$("file").onchange=async e=>{const f=e.target.files[0];if(f)load(parse(await f.arrayBuffer()),f.name)};
+$("sample").onclick=()=>{const v=[0,1,2,3,4,5,6,7].map(i=>[i&1?40:0,i&2?40:0,i&4?40:0]);
+ load([[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]].flatMap(([a,b,c,d])=>[[v[a],v[b],v[c]],[v[a],v[c],v[d]]]),"Sample cube")};
+$("sup").onchange=$("layer").onchange=calc;
+const SUPABASE_URL="https://zhghziiqztcalneunonn.supabase.co",SUPABASE_KEY="sb_publishable_AcR3pVs47rPt2HQpDT2-Cw_iWDFSGC4";
+const db=SUPABASE_URL&&window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+let who="guest",profs=[],cur=0;
+function view(v){$("auth").hidden=v!=="auth";$("prof").hidden=v!=="prof";document.querySelectorAll(".app").forEach(e=>e.hidden=v!=="app");scrollTo(0,0)}
+function save(){try{localStorage.setItem("pq:"+who,JSON.stringify({profs,cur}))}catch{}}
+function showProf(){const p=profs[cur];$("pname").textContent=p.name;$("avatar").textContent=p.name[0].toUpperCase();
+ $("pinfo").textContent=[p.shop,who==="guest"?"Guest mode":who].filter(Boolean).join(" · ");$("toprof").textContent="👤 "+p.name;
+ $("plist").replaceChildren(...profs.map((x,i)=>{const b=document.createElement("button");b.textContent=(i===cur?"✓ ":"")+x.name;b.className=i===cur?"on":"alt";b.onclick=()=>{cur=i;save();showProf()};return b}))}
+function enter(email){who=email||"guest";profs=[];cur=0;
+ try{const d=JSON.parse(localStorage.getItem("pq:"+who));if(d&&d.profs.length){profs=d.profs;cur=d.cur||0}}catch{}
+ if(!profs.length)profs=[{name:email?email.split("@")[0]:"Guest",shop:""}];
+ if(!profs[cur])cur=0;showProf();view("prof")}
+$("add").onclick=()=>{const name=$("newname").value.trim();if(!name){$("newname").focus();return}
+ profs.push({name,shop:$("newshop").value.trim()});cur=profs.length-1;$("newname").value=$("newshop").value="";save();showProf()};
+$("open").onclick=()=>view("app");$("toprof").onclick=()=>view("prof");
+async function login(create){if(!db){$("amsg").textContent="Login is not set up yet. Continue as guest.";return}
+ const c={email:$("email").value.trim(),password:$("pass").value};
+ const{data,error}=create?await db.auth.signUp(c):await db.auth.signInWithPassword(c);
+ if(error||!data.session){const m=error?error.message:"Email not confirmed";
+  $("amsg").textContent=/invalid login/i.test(m)?"Wrong password, or no account yet. Use Create account first."
+  :/already registered/i.test(m)?"This email already has an account. Sign in with the password you first used."
+  :/not confirmed/i.test(m)?"Email not confirmed. Check your inbox."
+  :/fetch/i.test(m)?"Cannot reach the server. Open the file in Chrome and check your internet.":m;return}
+ $("pass").value="";enter(data.user.email);await db.from("login_log").insert({email:data.user.email})}
+$("in").onclick=()=>login(false);$("up").onclick=()=>login(true);$("guest").onclick=()=>enter();
+$("out").onclick=async()=>{if(db)await db.auth.signOut();view("auth")};
+$("mat").onchange=()=>{$("rate").value=$("mat").value.split(",")[1];calc()};
+document.querySelectorAll("input[type=number]").forEach(i=>i.oninput=calc);
+const drop=$("drop");drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=async e=>{e.preventDefault();drop.classList.remove("over");const f=e.dataTransfer.files[0];if(f)load(parse(await f.arrayBuffer()),f.name)};
+$("wa").onclick=()=>quote?open("https://wa.me/?text="+encodeURIComponent(quote)):$("msg").textContent="Load a model first.";
+$("pdf").onclick=()=>{if(!quote||!window.jspdf){$("msg").textContent=quote?"PDF tool did not load. Check your internet.":"Load a model first.";return}
+ const d=new window.jspdf.jsPDF();d.setFillColor(15,46,54);d.rect(0,0,210,32,"F");d.setTextColor(255);d.setFontSize(22);d.text("PrintQuote",15,20);
+ d.setTextColor(16,35,43);d.setFontSize(12);let y=45;
+ const rows=["Date: "+new Date().toLocaleDateString("en-IN"),"Prepared by: "+[profs[cur]?.name,profs[cur]?.shop].filter(Boolean).join(", "),"Model: "+mname,...quote.split("\n").slice(1),"","Cost breakdown",...[...$("break").children].map(l=>l.innerText.replace("\n",": ").replaceAll("₹","Rs "))];
+ for(const t of rows){const lines=d.splitTextToSize(t.replaceAll("₹","Rs "),180);d.text(lines,15,y);y+=8*lines.length}
+ d.setFontSize(9);d.text("Estimate only. Actual figures depend on the printer and slicer settings.",15,y+8);d.save("printquote.pdf")};
+$("copy").onclick=async()=>{if(!quote){$("msg").textContent="Load a model first.";return}
+ try{await navigator.clipboard.writeText(quote);$("copy").textContent="Copied"}catch{prompt("Copy your quote",quote)}};
+</script></body></html>
