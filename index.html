@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PrintQuote: 3D print price from your STL</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="logo.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#10272c">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f5f4;--card:#fff;--ink:#10272c;--mute:#5a6f73;--accent:#d9481f;--line:#dbe4e3;--plate:#10272c}
@@ -33,7 +34,7 @@ section:not([hidden]){animation:in .35s ease both}@keyframes in{from{opacity:0;t
 button.alt,#toprof{background:#e6eeed;color:var(--ink)}
 @media(min-width:760px){.preview{position:sticky;top:16px}}
 </style></head><body><main>
-<header><h1>PrintQuote</h1><p>Upload an STL file and get an estimated 3D printing price in rupees. Your file never leaves your device.</p><div class="chips"><span>Instant quote</span><span>Auto supports</span><span>Printability check</span></div></header>
+<header><h1><img src="logo.svg" alt="" width="56" height="56" style="vertical-align:middle;border-radius:14px;margin-right:12px;border:1px solid #ffffff33">Print<span style="color:#ff7a4d">Quote</span></h1><p>Upload an STL file and get an estimated 3D printing price in rupees. Your file never leaves your device.</p><div class="chips"><span>Instant quote</span><span>Auto supports</span><span>Printability check</span></div></header>
 <section id="auth" style="grid-column:1/-1"><h3>Sign in</h3>
 <input id="email" type="email" placeholder="Email"> <input id="pass" type="password" placeholder="Password (6+)">
 <button id="in">Sign in</button><button id="up">Create account</button><button id="guest">Continue as guest</button><p id="amsg"></p></section>
@@ -166,4 +167,5 @@ $("pdf").onclick=()=>{if(!quote||!window.jspdf){$("msg").textContent=quote?"PDF 
  d.setFontSize(9);d.text("Estimate only. Actual figures depend on the printer and slicer settings.",15,y+8);d.save("printquote.pdf")};
 $("copy").onclick=async()=>{if(!quote){$("msg").textContent="Load a model first.";return}
  try{await navigator.clipboard.writeText(quote);$("copy").textContent="Copied"}catch{prompt("Copy your quote",quote)}};
+if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
 </script></body></html>
